@@ -104,7 +104,7 @@ class _BahayaViewState extends State<BahayaView> {
         });
       }
     } catch (e) {
-      print('Error getting initial location: $e');
+      debugPrint('Error getting initial location: $e');
     }
 
     // Stream location updates
@@ -859,6 +859,18 @@ class _BahayaViewState extends State<BahayaView> {
               ),
             ),
           ),
+
+          // Loading Overlay
+          if (isLoading)
+            Container(
+              color: Colors.black.withOpacity(0.3),
+              child: const Center(
+                child: CircularProgressIndicator(
+                  color: CaribbeanGreen,
+                  strokeWidth: 3,
+                ),
+              ),
+            ),
         ],
       ),
     );

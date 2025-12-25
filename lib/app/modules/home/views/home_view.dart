@@ -79,7 +79,7 @@ class _HomeViewState extends State<HomeView> {
         });
       }
     } catch (e) {
-      print('Error getting initial location: $e');
+      debugPrint('Error getting initial location: $e');
     }
 
     // Stream location updates
@@ -258,6 +258,107 @@ class _HomeViewState extends State<HomeView> {
     );
   }
 
+  // App Info Dialog
+  void showAppInfoDialog(BuildContext context) {
+    SizeConfig().init(context);
+    double sizeH = SizeConfig.screenHeight!;
+    double sizeW = SizeConfig.screenWidth!;
+
+    showDialog(
+      context: context,
+      builder: (BuildContext context) {
+        return BackdropFilter(
+          filter: ImageFilter.blur(
+            sigmaX: 5,
+            sigmaY: 5,
+          ),
+          child: AlertDialog(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
+            ),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // App Icon/Logo
+                Container(
+                  width: 80,
+                  height: 80,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(16),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withOpacity(0.1),
+                        blurRadius: 10,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(16),
+                    child: Image.asset(
+                      'assets/images/binusMLG.jfif',
+                      fit: BoxFit.cover,
+                    ),
+                  ),
+                ),
+                SizedBox(height: sizeH * 0.02),
+                
+                // App Name
+                Text(
+                  "e-Monitoring",
+                  style: textExtraLargeBlackBold,
+                ),
+                SizedBox(height: sizeH * 0.005),
+                
+                // Version
+                Text(
+                  "Versi 1.0.0",
+                  style: TextStyle(
+                    fontSize: 14,
+                    color: Colors.grey[600],
+                  ),
+                ),
+                SizedBox(height: sizeH * 0.02),
+                
+                // Description
+                Text(
+                  "Sistem Keamanan\nBINUS @Malang",
+                  textAlign: TextAlign.center,
+                  style: textMediumBlack,
+                ),
+                SizedBox(height: sizeH * 0.025),
+                
+                // Close Button
+                GestureDetector(
+                  onTap: () {
+                    Navigator.of(context).pop();
+                  },
+                  child: Container(
+                    width: sizeW * 0.5,
+                    decoration: BoxDecoration(
+                      color: CaribbeanGreen,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 10),
+                      child: Text(
+                        "Tutup",
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
   @override
   Widget build(BuildContext context) {
     SizeConfig().init(context);
@@ -352,11 +453,13 @@ class _HomeViewState extends State<HomeView> {
               mainAxisAlignment: MainAxisAlignment.start,
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                // Presisikan Map
+                // Info Button
                 InkWell(
-                  onTap: () {},
+                  onTap: () {
+                    showAppInfoDialog(context);
+                  },
                   child: Container(
-                    padding: const EdgeInsets.all(7),
+                    padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
                       color: BgWhite,
                       borderRadius: BorderRadius.circular(15),
@@ -368,13 +471,10 @@ class _HomeViewState extends State<HomeView> {
                         ),
                       ],
                     ),
-                    child: Transform.scale(
-                      scale: 0.85,
-                      child: Image.asset(
-                        'assets/images/HomeSetting.png',
-                        height: sizeH * 0.05,
-                        fit: BoxFit.contain,
-                      ),
+                    child: Icon(
+                      Icons.info_outline_rounded,
+                      size: sizeH * 0.035,
+                      color: DarkBlack,
                     ),
                   ),
                 ),
@@ -456,20 +556,45 @@ class _HomeViewState extends State<HomeView> {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  // Lokasi Kampus
-                  Text(
-                    "BINUS @Malang",
-                    style: textExtraLargeBlackBold,
+                  // Campus Info Row - Image + Text
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      // Small Rounded Campus Image
+                      Container(
+                        width: 60,
+                        height: 60,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(12),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withOpacity(0.1),
+                              blurRadius: 8,
+                              offset: const Offset(0, 2),
+                            ),
+                          ],
+                        ),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(12),
+                          child: Image.asset(
+                            'assets/images/binusMLG.jfif',
+                            fit: BoxFit.cover,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 15),
+                      // Campus Name
+                      Text(
+                        "BINUS @Malang",
+                        style: textExtraLargeBlackBold,
+                      ),
+                    ],
                   ),
-                  SizedBox(
-                    height: sizeH * 0.05,
-                  ),
+                  SizedBox(height: sizeH * 0.03),
 
-                  // Status Indicator "Aman" (tidak navigasi - BahayaView muncul via notifikasi)
+                  // Status Indicator "Aman"
                   Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 25,
-                    ),
+                    padding: const EdgeInsets.symmetric(horizontal: 25),
                     child: Container(
                       width: sizeW,
                       decoration: BoxDecoration(
@@ -477,9 +602,7 @@ class _HomeViewState extends State<HomeView> {
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          vertical: 10,
-                        ),
+                        padding: const EdgeInsets.symmetric(vertical: 10),
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
@@ -487,9 +610,7 @@ class _HomeViewState extends State<HomeView> {
                               'assets/images/HomeSafe.png',
                               height: sizeH * 0.03,
                             ),
-                            SizedBox(
-                              width: sizeW * 0.025,
-                            ),
+                            SizedBox(width: sizeW * 0.025),
                             Text(
                               "Aman",
                               style: textLargeWhite700,
@@ -503,6 +624,18 @@ class _HomeViewState extends State<HomeView> {
               ),
             ),
           ),
+
+          // Loading Overlay
+          if (isLoading)
+            Container(
+              color: Colors.black.withOpacity(0.3),
+              child: const Center(
+                child: CircularProgressIndicator(
+                  color: CaribbeanGreen,
+                  strokeWidth: 3,
+                ),
+              ),
+            ),
         ],
       ),
     );

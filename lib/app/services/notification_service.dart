@@ -1,4 +1,5 @@
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:get/get.dart';
 import 'package:object_detection_app/app/modules/bahaya/views/bahaya_view.dart';
@@ -50,11 +51,11 @@ class NotificationService {
     );
 
     if (settings.authorizationStatus == AuthorizationStatus.authorized) {
-      print('User granted permission');
+      debugPrint('User granted permission');
 
       // Get FCM token
       String? token = await _messaging.getToken();
-      print('FCM Token: $token');
+      debugPrint('FCM Token: $token');
 
       // Save token locally for later use
       if (token != null) {
@@ -63,20 +64,20 @@ class NotificationService {
 
       // Listen for token refresh
       _messaging.onTokenRefresh.listen((newToken) {
-        print('FCM Token refreshed: $newToken');
+        debugPrint('FCM Token refreshed: $newToken');
         _storage.write('fcm_token', newToken);
       });
 
       // Setup message handlers
       _setupMessageHandlers();
     } else {
-      print('User declined permission');
+      debugPrint('User declined permission');
     }
   }
 
   // Handle notification tap
   static void _onNotificationTapped(NotificationResponse response) {
-    print('Notification tapped: ${response.payload}');
+    debugPrint('Notification tapped: ${response.payload}');
     if (response.payload != null) {
       final parts = response.payload!.split('|');
       if (parts.length >= 2) {
@@ -96,14 +97,14 @@ class NotificationService {
   static void _setupMessageHandlers() {
     // Handle foreground messages - show local notification
     FirebaseMessaging.onMessage.listen((RemoteMessage message) async {
-      print('Foreground message received: ${message.data}');
+      debugPrint('Foreground message received: ${message.data}');
       await _showLocalNotification(message);
       _handleMessage(message);
     });
 
     // Handle when app is opened from background via notification
     FirebaseMessaging.onMessageOpenedApp.listen((RemoteMessage message) {
-      print('App opened from notification: ${message.data}');
+      debugPrint('App opened from notification: ${message.data}');
       _handleMessage(message);
     });
   }
@@ -154,7 +155,7 @@ class NotificationService {
       final historyId = data['history_id'];
       final messageText = data['message'] ?? 'Sensor mendeteksi gerakan!';
 
-      print('ALARM! Sensor ID: $sensorId, Branch ID: $branchId, History ID: $historyId');
+      debugPrint('ALARM! Sensor ID: $sensorId, Branch ID: $branchId, History ID: $historyId');
 
       // Navigate to BahayaView with sensor data and trigger time
       Get.to(
@@ -174,7 +175,7 @@ class NotificationService {
     RemoteMessage? initialMessage = await _messaging.getInitialMessage();
 
     if (initialMessage != null) {
-      print('App opened from terminated state via notification');
+      debugPrint('App opened from terminated state via notification');
       _handleMessage(initialMessage);
     }
   }
@@ -183,7 +184,7 @@ class NotificationService {
 // Background message handler (must be top-level function)
 @pragma('vm:entry-point')
 Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
-  print('Background message received: ${message.data}');
+  debugPrint('Background message received: ${message.data}');
   // Background notifications are handled by system tray automatically
   // when notification payload is included in FCM message
 }

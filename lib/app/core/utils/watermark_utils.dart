@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'dart:typed_data';
+import 'package:flutter/foundation.dart';
 import 'package:image/image.dart' as img;
 import 'package:path_provider/path_provider.dart';
 
@@ -20,7 +21,7 @@ class WatermarkUtils {
       img.Image? image = img.decodeImage(bytes);
       
       if (image == null) {
-        print('Failed to decode image');
+        debugPrint('Failed to decode image');
         return null;
       }
       
@@ -86,7 +87,7 @@ class WatermarkUtils {
       
       return watermarkedFile;
     } catch (e) {
-      print('Error adding watermark: $e');
+      debugPrint('Error adding watermark: $e');
       return null;
     }
   }

@@ -1,12 +1,13 @@
 import 'dart:convert';
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:get_storage/get_storage.dart';
 
 class ApiService {
   // URL API Object Detection
   // final baseUrl = 'https://api-objectdetection.qweersq.my.id';
-  final baseUrl = 'http://10.39.21.73:3002';
+  final baseUrl = 'http://192.168.1.29:3002';
 
   // Sistem Login atau Masuk
   Future<Map<String, dynamic>> loginUser(String email, String password) async {
@@ -57,7 +58,7 @@ class ApiService {
       String? authToken = storage.read('token');
 
       if (authToken == null) {
-        print('No auth token found');
+        debugPrint('No auth token found');
         return false;
       }
 
@@ -75,14 +76,14 @@ class ApiService {
       );
 
       if (response.statusCode == 200 || response.statusCode == 201) {
-        print('Device token registered successfully');
+        debugPrint('Device token registered successfully');
         return true;
       } else {
-        print('Failed to register device token: ${response.body}');
+        debugPrint('Failed to register device token: ${response.body}');
         return false;
       }
     } catch (e) {
-      print('Error registering device token: $e');
+      debugPrint('Error registering device token: $e');
       return false;
     }
   }
@@ -105,9 +106,9 @@ class ApiService {
       int? userId = userIdRaw is int ? userIdRaw : int.tryParse(userIdRaw?.toString() ?? '');
       int? branchId = branchIdRaw is int ? branchIdRaw : int.tryParse(branchIdRaw?.toString() ?? '');
 
-      print('Auth token: $authToken');
-      print('User ID: $userId (raw: $userIdRaw)');
-      print('Branch ID: $branchId (raw: $branchIdRaw)');
+      debugPrint('Auth token: $authToken');
+      debugPrint('User ID: $userId (raw: $userIdRaw)');
+      debugPrint('Branch ID: $branchId (raw: $branchIdRaw)');
 
       if (authToken == null || userId == null || branchId == null) {
         return {'success': false, 'message': 'User not logged in (token: ${authToken != null}, userId: $userId, branchId: $branchId)'};
@@ -140,14 +141,14 @@ class ApiService {
       var response = await http.Response.fromStream(streamedResponse);
 
       if (response.statusCode == 200 || response.statusCode == 201) {
-        print('History created successfully');
+        debugPrint('History created successfully');
         return {'success': true, 'data': jsonDecode(response.body)};
       } else {
-        print('Failed to create history: ${response.body}');
+        debugPrint('Failed to create history: ${response.body}');
         return {'success': false, 'message': 'Failed to save data'};
       }
     } catch (e) {
-      print('Error creating history: $e');
+      debugPrint('Error creating history: $e');
       return {'success': false, 'message': e.toString()};
     }
   }
@@ -161,7 +162,7 @@ class ApiService {
       int? branchId = branchIdRaw is int ? branchIdRaw : int.tryParse(branchIdRaw?.toString() ?? '');
 
       if (authToken == null || branchId == null) {
-        print('No auth token or branch_id found');
+        debugPrint('No auth token or branch_id found');
         return [];
       }
 
@@ -176,11 +177,11 @@ class ApiService {
       if (response.statusCode == 200) {
         return jsonDecode(response.body) as List<dynamic>;
       } else {
-        print('Failed to get sensors: ${response.body}');
+        debugPrint('Failed to get sensors: ${response.body}');
         return [];
       }
     } catch (e) {
-      print('Error getting sensors: $e');
+      debugPrint('Error getting sensors: $e');
       return [];
     }
   }
@@ -226,17 +227,17 @@ class ApiService {
       var streamedResponse = await request.send();
       var response = await http.Response.fromStream(streamedResponse);
 
-      print('Update history response: ${response.body}');
+      debugPrint('Update history response: ${response.body}');
 
       if (response.statusCode == 200 || response.statusCode == 201) {
-        print('History updated successfully');
+        debugPrint('History updated successfully');
         return {'success': true, 'data': jsonDecode(response.body)};
       } else {
-        print('Failed to update history: ${response.body}');
+        debugPrint('Failed to update history: ${response.body}');
         return {'success': false, 'message': 'Failed to update data'};
       }
     } catch (e) {
-      print('Error updating history: $e');
+      debugPrint('Error updating history: $e');
       return {'success': false, 'message': e.toString()};
     }
   }
@@ -263,7 +264,7 @@ class ApiService {
         }),
       );
 
-      print('Emergency alert response: ${response.body}');
+      debugPrint('Emergency alert response: ${response.body}');
 
       if (response.statusCode == 200 || response.statusCode == 201) {
         return {'success': true, 'data': jsonDecode(response.body)};
@@ -271,7 +272,7 @@ class ApiService {
         return {'success': false, 'message': 'Failed to send emergency alert'};
       }
     } catch (e) {
-      print('Error sending emergency alert: $e');
+      debugPrint('Error sending emergency alert: $e');
       return {'success': false, 'message': e.toString()};
     }
   }
