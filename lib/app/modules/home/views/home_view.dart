@@ -11,6 +11,7 @@ import 'package:object_detection_app/app/modules/login/views/login_view.dart';
 import '../../../../core/theme/colors.dart';
 import '../../../../core/theme/text_theme.dart';
 import '../../../../core/utils/size.configs.dart';
+import 'package:object_detection_app/app/core/widgets/sensor_marker.dart';
 import '../controllers/home_controller.dart';
 
 class HomeView extends StatefulWidget {
@@ -134,25 +135,54 @@ class _HomeViewState extends State<HomeView> {
     }
   }
 
-  // Build sensor markers
+  // Build sensor markers with status-based colors
   List<Marker> _buildSensorMarkers() {
     return sensors.map((sensor) {
       final lat = sensor['latitude'] as double? ?? 0.0;
       final lng = sensor['longitude'] as double? ?? 0.0;
       final code = sensor['code'] ?? 'Sensor';
+      final isOn = sensor['isOn'] as bool? ?? false;
+      final isDetected = sensor['isDetected'] as bool? ?? false;
+      
+      // Determine marker widget based on status
+      Widget markerWidget;
+      double markerSize = 45;
+      
+      if (isDetected) {
+        // Triggered - Red with pulse animation
+        markerWidget = PulsatingMarker(
+          color: Colors.red,
+          size: 50,
+          tooltip: '$code\n⚠️ TRIGGERED',
+        );
+        markerSize = 80;
+      } else if (isOn) {
+        // Active - Green with glow
+        markerWidget = StaticMarker(
+          color: const Color(0xFF00DC7F),
+          glowColor: const Color(0xFF00DC7F).withOpacity(0.3),
+          size: 45,
+          tooltip: '$code\n✓ Active',
+          hasGlow: true,
+        );
+        markerSize = 55;
+      } else {
+        // Inactive - Gray, no effects
+        markerWidget = StaticMarker(
+          color: Colors.grey,
+          glowColor: Colors.transparent,
+          size: 45,
+          tooltip: '$code\n○ Inactive',
+          hasGlow: false,
+        );
+        markerSize = 50;
+      }
       
       return Marker(
         point: LatLng(lat, lng),
-        width: 40,
-        height: 40,
-        child: Tooltip(
-          message: code,
-          child: const Icon(
-            Icons.location_pin,
-            color: Colors.blue,
-            size: 40,
-          ),
-        ),
+        width: markerSize,
+        height: markerSize,
+        child: markerWidget,
       );
     }).toList();
   }

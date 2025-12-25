@@ -191,7 +191,7 @@ class ApiService {
     required int historyId,
     required String description,
     required bool isEmergency,
-    File? photo,
+    List<File>? photos, // Changed to List for multiple photos (max 5)
   }) async {
     try {
       GetStorage storage = GetStorage();
@@ -215,13 +215,15 @@ class ApiService {
       request.fields['isEmergency'] = isEmergency ? '1' : '0';
       request.fields['status'] = '0'; // Mark as completed/resolved
 
-      // Add photo if available
-      if (photo != null) {
-        var photoFile = await http.MultipartFile.fromPath(
-          'photo_url',
-          photo.path,
-        );
-        request.files.add(photoFile);
+      // Add multiple photos if available (max 5)
+      if (photos != null && photos.isNotEmpty) {
+        for (int i = 0; i < photos.length && i < 5; i++) {
+          var photoFile = await http.MultipartFile.fromPath(
+            'photos', // Using 'photos' for multer.array
+            photos[i].path,
+          );
+          request.files.add(photoFile);
+        }
       }
 
       var streamedResponse = await request.send();

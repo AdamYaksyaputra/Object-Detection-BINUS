@@ -12,6 +12,7 @@ import 'package:intl/intl.dart';
 import 'package:object_detection_app/app/data/models/SensorDataDummy.dart';
 import 'package:object_detection_app/app/data/providers/api.dart';
 import 'package:object_detection_app/app/core/utils/watermark_utils.dart';
+import 'package:object_detection_app/app/core/widgets/sensor_marker.dart';
 import '../../../../core/theme/colors.dart';
 import '../../../../core/theme/text_theme.dart';
 import '../../../../core/utils/size.configs.dart';
@@ -154,29 +155,58 @@ class _BahayaViewState extends State<BahayaView> {
     }
   }
 
-  // Build sensor markers with triggered sensor highlighted
+  // Build sensor markers with status-based colors and triggered sensor highlighted
   List<Marker> _buildSensorMarkers() {
     return sensors.map((sensor) {
       final lat = sensor['latitude'] as double? ?? 0.0;
       final lng = sensor['longitude'] as double? ?? 0.0;
       final code = sensor['code'] ?? 'Sensor';
       final id = sensor['id']?.toString() ?? '';
+      final isOn = sensor['isOn'] as bool? ?? false;
+      final isDetected = sensor['isDetected'] as bool? ?? false;
       
-      // Check if this is the triggered sensor
-      final isTriggered = sensorId != null && id == sensorId;
+      // Check if this is the triggered sensor (from alarm notification)
+      final isAlarmSensor = sensorId != null && id == sensorId;
+      
+      // Determine marker widget based on status
+      Widget markerWidget;
+      double markerSize = 50;
+      
+      if (isAlarmSensor || isDetected) {
+        // Triggered/Alarm - Red with pulse animation
+        markerWidget = PulsatingMarker(
+          color: Colors.red,
+          size: 55,
+          tooltip: '$code\n⚠️ ALARM!',
+        );
+        markerSize = 85;
+      } else if (isOn) {
+        // Active - Green with glow
+        markerWidget = StaticMarker(
+          color: const Color(0xFF00DC7F),
+          glowColor: const Color(0xFF00DC7F).withOpacity(0.3),
+          size: 45,
+          tooltip: '$code\n✓ Active',
+          hasGlow: true,
+        );
+        markerSize = 55;
+      } else {
+        // Inactive - Gray, no effects
+        markerWidget = StaticMarker(
+          color: Colors.grey,
+          glowColor: Colors.transparent,
+          size: 45,
+          tooltip: '$code\n○ Inactive',
+          hasGlow: false,
+        );
+        markerSize = 50;
+      }
       
       return Marker(
         point: LatLng(lat, lng),
-        width: isTriggered ? 60 : 40,
-        height: isTriggered ? 60 : 40,
-        child: Tooltip(
-          message: '$code${isTriggered ? " (ALARM!)" : ""}',
-          child: Icon(
-            Icons.location_pin,
-            color: isTriggered ? Colors.red : Colors.blue,
-            size: isTriggered ? 60 : 40,
-          ),
-        ),
+        width: markerSize,
+        height: markerSize,
+        child: markerWidget,
       );
     }).toList();
   }
@@ -260,13 +290,10 @@ class _BahayaViewState extends State<BahayaView> {
     SizeConfig().init(context);
     double sizeH = SizeConfig.screenHeight!;
     double sizeW = SizeConfig.screenWidth!;
-
-    File? selectedImage;
+    // Support multiple photos (max 5)
+    List<Map<String, dynamic>> capturedPhotos = []; // Each contains: file, time, lat, lng
     String? userName;
     String? userEmail;
-    double? latitude;
-    double? longitude;
-    String? captureTime;
     bool isLoading = false;
     final descriptionController = TextEditingController();
 
@@ -316,19 +343,23 @@ class _BahayaViewState extends State<BahayaView> {
         final apiService = ApiService();
         Map<String, dynamic> result;
         
-        // Apply watermark to photo if available
-        File? photoToUpload = selectedImage;
-        if (selectedImage != null) {
+        // Process multiple photos with watermarks
+        List<File> photosToUpload = [];
+        for (var photoData in capturedPhotos) {
+          File originalFile = photoData['file'] as File;
+          String captureTime = photoData['time'] as String? ?? DateFormat('dd MMM yyyy HH:mm:ss').format(DateTime.now());
+          double? lat = photoData['latitude'] as double?;
+          double? lng = photoData['longitude'] as double?;
+          
           final watermarkedPhoto = await WatermarkUtils.addWatermark(
-            originalImage: selectedImage!,
+            originalImage: originalFile,
             userName: userName ?? 'Unknown',
-            captureTime: captureTime ?? DateFormat('dd MMM yyyy HH:mm:ss').format(DateTime.now()),
-            latitude: latitude,
-            longitude: longitude,
+            captureTime: captureTime,
+            latitude: lat,
+            longitude: lng,
           );
-          if (watermarkedPhoto != null) {
-            photoToUpload = watermarkedPhoto;
-          }
+          
+          photosToUpload.add(watermarkedPhoto ?? originalFile);
         }
         
         // If we have historyId, update existing record
@@ -337,8 +368,8 @@ class _BahayaViewState extends State<BahayaView> {
           result = await apiService.updateHistory(
             historyId: int.tryParse(historyId!) ?? 0,
             description: descriptionController.text,
-            isEmergency: isEmergencyClicked, // Use the flag from Emergency button
-            photo: photoToUpload,
+            isEmergency: isEmergencyClicked,
+            photos: photosToUpload.isNotEmpty ? photosToUpload : null,
           );
         } else {
           // Fallback: create new history if no historyId
@@ -346,7 +377,7 @@ class _BahayaViewState extends State<BahayaView> {
             sensorId: int.tryParse(sensorId ?? '1') ?? 1,
             description: descriptionController.text,
             isEmergency: isEmergencyClicked,
-            photo: photoToUpload,
+            photo: photosToUpload.isNotEmpty ? photosToUpload.first : null,
           );
         }
 
@@ -410,98 +441,123 @@ class _BahayaViewState extends State<BahayaView> {
                       height: sizeH * 0.025,
                     ),
 
-                    // Upload Gambar dengan overlay
-                    GestureDetector(
-                      onTap: () async {
-                        final picker = ImagePicker();
-                        final pickedImage =
-                            await picker.pickImage(source: ImageSource.camera);
-                        if (pickedImage != null) {
-                          // Get current location
-                          Position? position = await getCurrentLocation();
-                          
-                          setState(() {
-                            selectedImage = File(pickedImage.path);
-                            captureTime = DateFormat('dd MMM yyyy HH:mm:ss').format(DateTime.now());
-                            if (position != null) {
-                              latitude = position.latitude;
-                              longitude = position.longitude;
-                            }
-                          });
-                        }
-                      },
-                      child: selectedImage != null
-                          ? Stack(
+                    // Multiple Photos Grid (max 5)
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Foto Bukti (${capturedPhotos.length}/5)',
+                          style: textMediumBlack,
+                        ),
+                        const SizedBox(height: 8),
+                        SizedBox(
+                          height: 100,
+                          child: SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            child: Row(
                               children: [
-                                SizedBox(
-                                  width: sizeW,
-                                  height: sizeH * 0.25,
-                                  child: Image.file(
-                                    selectedImage!,
-                                    fit: BoxFit.contain,
-                                  ),
-                                ),
-                                // Overlay dengan info user, timestamp, dan koordinat
-                                Positioned(
-                                  bottom: 0,
-                                  left: 0,
-                                  right: 0,
-                                  child: Container(
-                                    padding: const EdgeInsets.all(8),
-                                    color: Colors.black.withOpacity(0.6),
-                                    child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      mainAxisSize: MainAxisSize.min,
+                                // Existing photos
+                                ...capturedPhotos.asMap().entries.map((entry) {
+                                  int idx = entry.key;
+                                  Map<String, dynamic> photoData = entry.value;
+                                  File file = photoData['file'] as File;
+                                  return Padding(
+                                    padding: const EdgeInsets.only(right: 8),
+                                    child: Stack(
                                       children: [
-                                        Text(
-                                          'User: $userName',
-                                          style: const TextStyle(
-                                            color: Colors.white,
-                                            fontSize: 10,
-                                            fontWeight: FontWeight.bold,
+                                        ClipRRect(
+                                          borderRadius: BorderRadius.circular(8),
+                                          child: Image.file(
+                                            file,
+                                            width: 100,
+                                            height: 100,
+                                            fit: BoxFit.cover,
                                           ),
                                         ),
-                                        Text(
-                                          'Time: ${captureTime ?? "-"}',
-                                          style: const TextStyle(
-                                            color: Colors.white,
-                                            fontSize: 10,
-                                          ),
-                                        ),
-                                        Text(
-                                          'Lat: ${latitude?.toStringAsFixed(6) ?? "-"}, Lng: ${longitude?.toStringAsFixed(6) ?? "-"}',
-                                          style: const TextStyle(
-                                            color: Colors.white,
-                                            fontSize: 10,
+                                        // Delete button
+                                        Positioned(
+                                          top: 4,
+                                          right: 4,
+                                          child: GestureDetector(
+                                            onTap: () {
+                                              setState(() {
+                                                capturedPhotos.removeAt(idx);
+                                              });
+                                            },
+                                            child: Container(
+                                              padding: const EdgeInsets.all(4),
+                                              decoration: const BoxDecoration(
+                                                color: Colors.red,
+                                                shape: BoxShape.circle,
+                                              ),
+                                              child: const Icon(
+                                                Icons.close,
+                                                color: Colors.white,
+                                                size: 14,
+                                              ),
+                                            ),
                                           ),
                                         ),
                                       ],
                                     ),
+                                  );
+                                }).toList(),
+                                // Add photo button (if less than 5)
+                                if (capturedPhotos.length < 5)
+                                  GestureDetector(
+                                    onTap: () async {
+                                      final picker = ImagePicker();
+                                      final pickedImage = await picker.pickImage(
+                                        source: ImageSource.camera,
+                                      );
+                                      if (pickedImage != null) {
+                                        Position? position = await getCurrentLocation();
+                                        setState(() {
+                                          capturedPhotos.add({
+                                            'file': File(pickedImage.path),
+                                            'time': DateFormat('dd MMM yyyy HH:mm:ss').format(DateTime.now()),
+                                            'latitude': position?.latitude,
+                                            'longitude': position?.longitude,
+                                          });
+                                        });
+                                      }
+                                    },
+                                    child: Container(
+                                      width: 100,
+                                      height: 100,
+                                      decoration: BoxDecoration(
+                                        color: BrightGray,
+                                        borderRadius: BorderRadius.circular(8),
+                                        border: Border.all(
+                                          color: SilverFoil,
+                                          width: 1,
+                                        ),
+                                      ),
+                                      child: Column(
+                                        mainAxisAlignment: MainAxisAlignment.center,
+                                        children: [
+                                          Icon(
+                                            Icons.add_a_photo,
+                                            color: Colors.grey[600],
+                                            size: 28,
+                                          ),
+                                          const SizedBox(height: 4),
+                                          Text(
+                                            'Tambah',
+                                            style: TextStyle(
+                                              color: Colors.grey[600],
+                                              fontSize: 10,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
                                   ),
-                                ),
                               ],
-                            )
-                          : Container(
-                              width: sizeW,
-                              height: sizeH * 0.25,
-                              decoration: BoxDecoration(
-                                color: BrightGray,
-                                borderRadius: BorderRadius.circular(10),
-                                border: Border.all(
-                                  color: SilverFoil,
-                                  width: 1,
-                                ),
-                              ),
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 75,
-                                ),
-                                child: Image.asset(
-                                  'assets/images/BahayaHeningkanPhoto.png',
-                                  fit: BoxFit.contain,
-                                ),
-                              ),
                             ),
+                          ),
+                        ),
+                      ],
                     ),
                     SizedBox(
                       height: sizeH * 0.025,
