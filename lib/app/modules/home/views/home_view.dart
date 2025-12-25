@@ -29,17 +29,22 @@ class _HomeViewState extends State<HomeView> {
   // Real-time user location
   LatLng? userLocation;
   StreamSubscription<Position>? _positionStream;
+  
+  // Periodic sensor refresh timer
+  Timer? _sensorRefreshTimer;
 
   @override
   void initState() {
     super.initState();
     _loadData();
     _startLocationTracking();
+    _startSensorRefresh();
   }
   
   @override
   void dispose() {
     _positionStream?.cancel();
+    _sensorRefreshTimer?.cancel();
     super.dispose();
   }
 
@@ -106,6 +111,25 @@ class _HomeViewState extends State<HomeView> {
         userName = name;
         sensors = sensorList;
         isLoading = false;
+      });
+    }
+  }
+
+  // Start periodic sensor refresh (every 30 seconds)
+  void _startSensorRefresh() {
+    _sensorRefreshTimer = Timer.periodic(const Duration(seconds: 30), (timer) {
+      _refreshSensors();
+    });
+  }
+
+  // Refresh sensors from API
+  Future<void> _refreshSensors() async {
+    final apiService = ApiService();
+    final sensorList = await apiService.getSensorsByBranch();
+
+    if (mounted) {
+      setState(() {
+        sensors = sensorList;
       });
     }
   }

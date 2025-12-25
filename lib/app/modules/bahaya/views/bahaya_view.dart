@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'dart:ui';
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:get/get.dart';
@@ -43,6 +44,13 @@ class _BahayaViewState extends State<BahayaView> {
   bool isLoading = true;
   bool isEmergencyClicked = false; // Track if Emergency button was clicked
 
+  // Real-time user location
+  LatLng? userLocation;
+  StreamSubscription<Position>? _positionStream;
+  
+  // Periodic sensor refresh timer
+  Timer? _sensorRefreshTimer;
+
   // Getters for widget properties
   String? get sensorId => widget.sensorId;
   String? get branchId => widget.branchId;
@@ -54,6 +62,65 @@ class _BahayaViewState extends State<BahayaView> {
   void initState() {
     super.initState();
     _loadSensors();
+    _startLocationTracking();
+    _startSensorRefresh();
+  }
+
+  @override
+  void dispose() {
+    _positionStream?.cancel();
+    _sensorRefreshTimer?.cancel();
+    super.dispose();
+  }
+
+  // Start real-time location tracking
+  Future<void> _startLocationTracking() async {
+    // Check and request permissions
+    bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
+    if (!serviceEnabled) {
+      return;
+    }
+
+    LocationPermission permission = await Geolocator.checkPermission();
+    if (permission == LocationPermission.denied) {
+      permission = await Geolocator.requestPermission();
+      if (permission == LocationPermission.denied) {
+        return;
+      }
+    }
+
+    if (permission == LocationPermission.deniedForever) {
+      return;
+    }
+
+    // Get initial position
+    try {
+      Position position = await Geolocator.getCurrentPosition(
+        desiredAccuracy: LocationAccuracy.high,
+      );
+      if (mounted) {
+        setState(() {
+          userLocation = LatLng(position.latitude, position.longitude);
+        });
+      }
+    } catch (e) {
+      print('Error getting initial location: $e');
+    }
+
+    // Stream location updates
+    const locationSettings = LocationSettings(
+      accuracy: LocationAccuracy.high,
+      distanceFilter: 5, // Update when moved 5 meters
+    );
+
+    _positionStream = Geolocator.getPositionStream(locationSettings: locationSettings)
+        .listen((Position position) {
+      if (mounted) {
+        setState(() {
+          userLocation = LatLng(position.latitude, position.longitude);
+        });
+      }
+    });
   }
 
   Future<void> _loadSensors() async {
@@ -64,6 +131,25 @@ class _BahayaViewState extends State<BahayaView> {
       setState(() {
         sensors = sensorList;
         isLoading = false;
+      });
+    }
+  }
+
+  // Start periodic sensor refresh (every 30 seconds)
+  void _startSensorRefresh() {
+    _sensorRefreshTimer = Timer.periodic(const Duration(seconds: 30), (timer) {
+      _refreshSensors();
+    });
+  }
+
+  // Refresh sensors from API
+  Future<void> _refreshSensors() async {
+    final apiService = ApiService();
+    final sensorList = await apiService.getSensorsByBranch();
+
+    if (mounted) {
+      setState(() {
+        sensors = sensorList;
       });
     }
   }
@@ -518,6 +604,45 @@ class _BahayaViewState extends State<BahayaView> {
                 userAgentPackageName:
                     'id.ac.univ.objectdetection/1.0 (contact: email@kampus.ac.id)',
               ),
+              // User location accuracy circle (only if location available)
+              if (userLocation != null)
+                CircleLayer(
+                  circles: [
+                    CircleMarker(
+                      point: userLocation!,
+                      radius: 30,
+                      color: Colors.blue.withOpacity(0.15),
+                      borderColor: Colors.blue.withOpacity(0.5),
+                      borderStrokeWidth: 2,
+                    ),
+                  ],
+                ),
+              // User location marker - Google Maps style blue dot (only if location available)
+              if (userLocation != null)
+                MarkerLayer(
+                  markers: [
+                    Marker(
+                      point: userLocation!,
+                      width: 24,
+                      height: 24,
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: Colors.blue,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: Colors.white, width: 3),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withOpacity(0.3),
+                              blurRadius: 6,
+                              spreadRadius: 1,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                  rotate: true,
+                ),
               // Sensor markers - triggered sensor is red and larger, always upright
               MarkerLayer(
                 markers: _buildSensorMarkers(),
