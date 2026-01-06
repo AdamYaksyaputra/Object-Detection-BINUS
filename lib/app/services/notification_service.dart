@@ -14,7 +14,7 @@ class NotificationService {
       FlutterLocalNotificationsPlugin();
 
   // Base URL server
-  static const String baseUrl = 'http://192.168.1.15:3002';
+  static const String baseUrl = 'http://192.168.1.9:3002';
 
   // Initialize FCM and Local Notifications
   static Future<void> initialize() async {

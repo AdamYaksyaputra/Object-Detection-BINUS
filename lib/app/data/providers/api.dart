@@ -7,7 +7,7 @@ import 'package:get_storage/get_storage.dart';
 class ApiService {
   // URL API Object Detection
   // final baseUrl = 'https://api-objectdetection.qweersq.my.id';
-  final baseUrl = 'http://192.168.1.29:3002';
+  final baseUrl = 'http://192.168.1.9:3002';
 
   // Sistem Login atau Masuk
   Future<Map<String, dynamic>> loginUser(String email, String password) async {

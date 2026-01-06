@@ -135,11 +135,19 @@ class _HomeViewState extends State<HomeView> {
     }
   }
 
+  // Helper to safely parse double from String or number
+  double _parseDouble(dynamic value) {
+    if (value == null) return 0.0;
+    if (value is num) return value.toDouble();
+    if (value is String) return double.tryParse(value) ?? 0.0;
+    return 0.0;
+  }
+
   // Build sensor markers with status-based colors
   List<Marker> _buildSensorMarkers() {
     return sensors.map((sensor) {
-      final lat = sensor['latitude'] as double? ?? 0.0;
-      final lng = sensor['longitude'] as double? ?? 0.0;
+      final lat = _parseDouble(sensor['latitude']);
+      final lng = _parseDouble(sensor['longitude']);
       final code = sensor['code'] ?? 'Sensor';
       final isOn = sensor['isOn'] as bool? ?? false;
       final isDetected = sensor['isDetected'] as bool? ?? false;
